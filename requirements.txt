@@ -1,2 +1,5 @@
 mysql-connector-python
 google-cloud-storage
+pandas
+numpy
+scikit-learn
