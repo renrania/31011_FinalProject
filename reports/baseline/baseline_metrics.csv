@@ -1,0 +1,2 @@
+Model,Dataset,Threshold,ROC-AUC,Average Precision,PR-AUC,Accuracy,Balanced Accuracy,Precision,Recall,F1-score,Specificity,True Positives,False Positives,True Negatives,False Negatives
+Baseline Logistic Regression,Validation (25-34),0.5,0.9219956832593544,0.7088460492753681,0.7092901075985543,0.8668893129770993,0.8115522645347145,0.6466763005780347,0.7200321802091714,0.6813856109630757,0.9030723488602577,895,489,4556,348
