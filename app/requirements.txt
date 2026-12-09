@@ -1,0 +1,7 @@
+# Dependencies for the dashboard only (Streamlit Community Cloud reads this
+# file because it sits next to app/dashboard.py). The root requirements.txt
+# for the modeling pipeline is unchanged.
+streamlit>=1.50
+plotly>=5.20
+pandas
+numpy
