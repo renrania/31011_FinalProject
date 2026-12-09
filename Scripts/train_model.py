@@ -13,7 +13,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 # 1. Locate the raw data
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RAW_DIR = PROJECT_ROOT / "Data" / "raw"
+RAW_DIR = PROJECT_ROOT / "data" / "raw"
 
 FEATURES_FILE = RAW_DIR / "txs_features.csv"
 CLASSES_FILE = RAW_DIR / "txs_classes.csv"
