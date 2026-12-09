@@ -19,14 +19,12 @@ HOLDOUT_FILE = DATA_DIR / "holdout_scores_all_models.csv"
 UNKNOWN_FILE = DATA_DIR / "unknown_scores.csv"
 METADATA_FILE = DATA_DIR / "run_metadata.json"
 
-DEFAULT_MODEL = "Random Forest"
-DEFAULT_COMPARE = "Baseline LR"
+FINAL_MODEL = "Random Forest"
 
 # Chart colors: illicit outcomes in crimson, everything else muted.
 ILLICIT = "#B3263E"
 MISSED = "#E8B4BC"
 FALSE_ALERT = "#8A96A3"
-COMPARE = "#5B7083"
 BUDGET_LINE = "#C98A0B"
 
 CURVE_BUDGETS = np.round(np.arange(0.01, 0.2001, 0.005), 3)
@@ -76,6 +74,9 @@ unknown = load_unknown(str(UNKNOWN_FILE), file_version(UNKNOWN_FILE))
 meta = load_metadata(str(METADATA_FILE), file_version(METADATA_FILE))
 
 models = list(holdout["model"].unique())
+model = meta.get("final_model", FINAL_MODEL)
+if model not in models:
+    model = FINAL_MODEL if FINAL_MODEL in models else models[0]
 
 
 # ---------- Sidebar controls ----------
@@ -90,16 +91,6 @@ with st.sidebar:
              "up to this share of that step's transactions (rounded up).",
     )
     budget = budget_pct / 100
-
-    model = st.selectbox(
-        "Model", models,
-        index=models.index(DEFAULT_MODEL) if DEFAULT_MODEL in models else 0,
-    )
-    others = [m for m in models if m != model]
-    compare = st.selectbox(
-        "Compare with", others,
-        index=others.index(DEFAULT_COMPARE) if DEFAULT_COMPARE in others else 0,
-    )
 
     step_min, step_max = int(holdout["time_step"].min()), int(holdout["time_step"].max())
     steps = st.slider("Time steps", step_min, step_max, (step_min, step_max))
@@ -119,9 +110,7 @@ def model_rows(name: str) -> pd.DataFrame:
 
 
 current = model_rows(model)
-baseline = model_rows(compare)
 s_now = budget_summary(current, budget)
-s_cmp = budget_summary(baseline, budget)
 
 
 # ---------- Header ----------
@@ -131,35 +120,21 @@ st.title("Transaction review budget")
 run_time = meta.get("run_timestamp_utc", "unknown time").replace("T", " ").replace("+00:00", " UTC")
 st.caption(f"Data from the pipeline run at {run_time}, commit {meta.get('git_commit', 'unknown')}.")
 
-consistency = meta.get("consistency_with_final_report", {})
-if consistency.get("status") not in (None, "match"):
-    st.warning(
-        "This data does not exactly match the final report "
-        f"({consistency.get('status')}: {consistency.get('reason', consistency.get('max_abs_score_diff', ''))}). "
-        "Numbers here may differ slightly from the written report."
-    )
-
-diff = s_now["Illicit Found"] - s_cmp["Illicit Found"]
 st.markdown(
     f"#### Reviewing {budget_pct:g}% of each time step means checking "
     f"{s_now['Transactions Reviewed']:,} transactions. {model} catches "
     f"{s_now['Illicit Found']:,} of {s_now['Illicit Found'] + s_now['Illicit Missed']:,} "
-    f"illicit ones ({s_now['Recall']:.0%}), {abs(diff):,} {'more' if diff >= 0 else 'fewer'} "
-    f"than {compare}."
+    f"illicit ones ({s_now['Recall']:.0%})."
 )
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Transactions reviewed", f"{s_now['Transactions Reviewed']:,}")
-c2.metric("Illicit found", f"{s_now['Illicit Found']:,}",
-          delta=f"{s_now['Illicit Found'] - s_cmp['Illicit Found']:+,}")
-c3.metric("False alerts", f"{s_now['Licit Reviewed']:,}",
-          delta=f"{s_now['Licit Reviewed'] - s_cmp['Licit Reviewed']:+,}", delta_color="inverse")
-c4.metric("Precision", f"{s_now['Precision']:.1%}",
-          delta=f"{(s_now['Precision'] - s_cmp['Precision']) * 100:+.1f} pts")
-c5.metric("Recall", f"{s_now['Recall']:.1%}",
-          delta=f"{(s_now['Recall'] - s_cmp['Recall']) * 100:+.1f} pts")
-st.caption(f"Changes are compared with {compare} at the same budget, "
-           f"time steps {steps[0]}–{steps[1]}, labeled holdout transactions.")
+c2.metric("Illicit found", f"{s_now['Illicit Found']:,}")
+c3.metric("False alerts", f"{s_now['Licit Reviewed']:,}")
+c4.metric("Precision", f"{s_now['Precision']:.1%}")
+c5.metric("Recall", f"{s_now['Recall']:.1%}")
+st.caption(f"{model}, time steps {steps[0]}–{steps[1]}, labeled holdout transactions. "
+           "See the Model comparison tab for all candidate models.")
 
 
 tab_queue, tab_budget, tab_time, tab_models = st.tabs(
@@ -183,11 +158,8 @@ with tab_queue:
         queue = queue_all[select_for_review(queue_all, budget)]
         st.write(
             f"{len(queue):,} of {len(queue_all):,} unlabeled transactions selected, "
-            f"scored by {meta.get('final_model', 'the final model')}."
+            f"scored by {model}."
         )
-        if model != meta.get("final_model", model):
-            st.info(f"Unlabeled transactions are only scored by {meta.get('final_model')}, "
-                    f"so this list does not change with the Model setting.")
         columns = ["tx_id", "time_step", "rank_within_step", "illicit_score"]
     else:
         queue = current[select_for_review(current, budget)].copy()
@@ -228,18 +200,13 @@ def budget_curve(name: str, step_range: tuple, version: float) -> pd.DataFrame:
 with tab_budget:
     version = file_version(HOLDOUT_FILE)
     curve_now = budget_curve(model, steps, version)
-    curve_cmp = budget_curve(compare, steps, version)
     x = curve_now["Review Budget"] * 100
 
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=x, y=curve_now["Recall"], name=f"{model}: share of illicit found",
+    fig.add_trace(go.Scatter(x=x, y=curve_now["Recall"], name="Share of illicit found (recall)",
                              line=dict(color=ILLICIT, width=3)))
-    fig.add_trace(go.Scatter(x=x, y=curve_now["Precision"], name=f"{model}: share of reviews that are illicit",
+    fig.add_trace(go.Scatter(x=x, y=curve_now["Precision"], name="Share of reviews that are illicit (precision)",
                              line=dict(color=ILLICIT, width=2, dash="dot")))
-    fig.add_trace(go.Scatter(x=x, y=curve_cmp["Recall"], name=f"{compare}: share of illicit found",
-                             line=dict(color=COMPARE, width=2)))
-    fig.add_trace(go.Scatter(x=x, y=curve_cmp["Precision"], name=f"{compare}: share of reviews that are illicit",
-                             line=dict(color=COMPARE, width=1.5, dash="dot")))
     fig.add_vline(x=budget_pct, line=dict(color=BUDGET_LINE, width=2),
                   annotation_text=f"{budget_pct:g}%", annotation_position="top")
     fig.update_layout(
