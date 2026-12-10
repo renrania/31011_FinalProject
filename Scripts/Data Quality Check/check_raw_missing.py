@@ -2,7 +2,7 @@ import csv
 from pathlib import Path
 
 RAW_FILE = Path("Data/raw/txs_features.csv")
-MISSING_ID_FILE = Path("Scripts/missing_tx_ids.csv")
+MISSING_ID_FILE = Path("Scripts/Data Quality Check/missing_tx_ids.csv")
 
 AUGMENTED_COLUMNS = [
     "in_txs_degree",

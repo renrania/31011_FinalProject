@@ -11,7 +11,7 @@ from google.cloud import storage
 # ==========================================
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "data" / "raw"
+DATA_DIR = PROJECT_ROOT / "Data" / "raw"
 
 BUCKET_NAME = "aml_raw"
 
