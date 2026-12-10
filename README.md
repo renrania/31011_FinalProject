@@ -1,277 +1,163 @@
-# Ranking Suspicious Bitcoin Transactions (with Review Budget Simulation and Time Analysis)
+# Ranking Suspicious Bitcoin Transactions
 
-This project is object to identify top-ranked illicit risk score transactions in a priority queue for compliance analysts to review in a crypto platform with limited compliance review budget. 
+**Review Budget Simulation and Time Analysis**
+
+[Open the live Streamlit dashboard](https://renrania-31011-finalproject-appdashboard-3ng7qo.streamlit.app/)
 
 ## Project Overview
 
-[Briefly introduce the project background.] When high volumns of bitcoin transactions come in, manually reviewing becomes difficult, so a model that identifies higher risk score will help help the review team to review these transactions in the first place. 
+Compliance teams on cryptocurrency platforms have limited capacity to review Bitcoin transactions. This project uses the Elliptic++ dataset to score transactions for illicit risk and rank them within each time step. We simulate how many known illicit transactions analysts could find by reviewing the highest ranked cases under different budgets.
 
-This project focuses on [describe the topic or business scenario]a crypto platform with a limited compliance review team. The platform is designed to [describe the main function]. It uses 3 datasets in [dataset name]Elliptic++: txs_features.csv, txs_classes.csv, and txs_edgelist.csv to [describe what will be analyzed or predicted]analyze risk score?.
-
-The project will build an end-to-end cloud-native data pipeline that covers data ingestion, database storage, analytical processing, machine learning, and interactive visualization.
+The project uses Google Cloud Storage (GCS) for raw files, MySQL for data quality checks and exploratory data analysis (EDA), Python and scikit-learn for modeling, and Streamlit to present the results.
 
 ## Business Objective
 
-The main business question is:
+> When analysts can review only a limited number of transactions per time step, how should they prioritize cases to find more illicit activity?
 
-> [Write the main business question.]
+- Rank transactions by estimated illicit risk.
+- Compare risk based review with random review at the same budget.
+- Examine how transaction labels and feature patterns change over time.
+- Provide an interactive dashboard for exploring the review results.
 
-The project aims to:
+### Evaluation Metrics
 
-- [Objective 1]Produce a reliable metric/threshold, risk score, to estimate the risk of each transaction.
-- [Objective 2]Create a reusable engineering pipeline that can be used to estimate risk of most of bitcoin transaction data
-- [Objective 3]
-- [Objective 4]
-
-The project will evaluate its results using the following metrics:
-
-- [Metric 1]
-- [Metric 2]
-- [Metric 3]
+| Metric | What it measures |
+|---|---|
+| Average precision (AP) | How well the model concentrates illicit transactions near the top of the ranking across score thresholds. |
+| ROC-AUC | How often a randomly selected illicit transaction scores above a randomly selected licit transaction. |
+| Precision at the review budget | The share of reviewed transactions labeled illicit. |
+| Capture rate at the review budget | The share of known illicit transactions found within the budget. |
 
 ## Data Sources
 
-**Dataset:** Elliptic++ (txs_features.csv, txs_classes.csv, and txs_edgelist.csv)
+**Dataset:** [Elliptic++ Transactions Dataset](https://github.com/git-disl/EllipticPlusPlus), released by Youssef Elmougy and Ling Liu in 2023. See the [dataset paper](https://doi.org/10.1145/3580305.3599803).
 
-**Source:** Elmougy and Liu (2023)
+The data covers **203,769 Bitcoin transactions**, **234,355 directed edges**, and **49 time steps**.
 
-**Download link:** https://github.com/git-disl/EllipticPlusPlus 
-
-The project uses the following files:
-
-| File | Description | Expected Location |
+| File | Contents | Local location |
 |---|---|---|
-| `txs_features.csv` | Transaction ID, time step, 93 Local Features(self transaction features) + 72 Aggregate Features(neighbor transaction features) + 17 Augmented Features | `data/raw/txs_features.csv` |
-| `txs_classes.csv` | Illicit, licit, unknown labels per transaction | `data/raw/txs_classes.csv` |
-| `txs_edgelist.csv` | Source Transaction, Target Transaction | `data/raw/txs_edgelist.csv` |
+| `txs_features.csv` | Transaction ID, time step, and 182 model features: 93 local, 72 aggregate, and 17 augmented features. | `data/raw/txs_features.csv` |
+| `txs_classes.csv` | One label per transaction: illicit, licit, or unknown. | `data/raw/txs_classes.csv` |
+| `txs_edgelist.csv` | Source and target transaction IDs for directed transaction links. | `data/raw/txs_edgelist.csv` |
 
-The original data files are not stored in this repository because [explain the reason, such as file size or data-use requirements]. Users must download the files from the original source and place them in the locations listed above.
+### Obtaining the Data
 
-## Obtaining the Data
+Download the three transaction CSVs from the [official Elliptic++ repository](https://github.com/git-disl/EllipticPlusPlus) and place them in `data/raw/`. The raw files are excluded from version control because of their size. The feature file alone is approximately 663 MB.
 
-The raw Elliptic++ CSV files are not stored in this GitHub repository.
-The `txs_features.csv` file is approximately 663 MB, which exceeds GitHub's
-100 MiB limit for a regular Git file. The `data/raw/` directory is excluded
-from version control in `.gitignore`.
+## Architecture
 
-### Download for local use
-
-1. Download the three required CSV files from the
-   [Elliptic++ source repository](https://github.com/git-disl/EllipticPlusPlus).
-2. Place them in the following local directory:
-
-   ```text
-   data/raw/
-   ├── txs_features.csv
-   ├── txs_classes.csv
-   └── txs_edgelist.csv
-
-
-
-
-## Planned Architecture
-
-The planned data flow is:
-
-```text
-[Original Data Source]
-        |
-        v
-[Cloud Object Storage]
-        |
-        v
-[Relational Database]
-        |
-        v
-[Analytical Data Warehouse]
-        |
-        v
-[Machine Learning Models]
-        |
-        v
-[Interactive Dashboard]
+```mermaid
+flowchart LR
+    A["Local Elliptic++ CSVs"] -->|ingest.py| B["Google Cloud Storage"]
+    B -->|import.py| C["MySQL"]
+    C --> D["SQL quality checks and EDA"]
+    A --> E["Python training and evaluation"]
+    E --> F["Streamlit dashboard"]
 ```
 
-Planned technologies:
+| Stage | Implementation |
+|---|---|
+| Cloud ingestion | `ingest.py` validates and profiles the local CSVs, then uploads them to GCS. A SHA-256 checksum lets it skip unchanged files on repeat runs. |
+| Database loading | `import.py` reads the CSVs from GCS and loads them into MySQL. `Data_Structure.sql` defines the three tables. |
+| Data quality and EDA | MySQL queries check key integrity, missing values, label coverage, and changes across time steps. |
+| Model training | Python reads the local feature and label CSVs, joins them by transaction ID, and fits a baseline logistic regression model with scikit-learn. |
+| Visualization | The Streamlit dashboard presents the transaction risk ranking and review budget analysis. |
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Data ingestion | [Technology] | [Purpose] |
-| Cloud storage | [Technology] | [Purpose] |
-| Relational database | [Technology] | [Purpose] |
-| Analytical warehouse | [Technology] | [Purpose] |
-| Machine learning | [Technology] | [Purpose] |
-| Dashboard | [Technology] | [Purpose] |
-| Deployment and testing | [Technology] | [Purpose] |
+### MySQL Schema
 
-> This architecture is currently planned and may be adjusted during implementation.
+- `txs_features` contains one row per transaction, keyed by `tx_id`.
+- `txs_classes` links one label to each transaction by transaction ID.
+- `txs_edges` stores a directed link as a pair of transaction IDs. Both IDs refer to transactions in `txs_features`.
+
+## Data Findings and Model Evaluation
+
+- **Label coverage.** Of the 203,769 transactions, 46,564 have known labels, including 4,545 illicit transactions. The other 157,205 transactions have unknown labels.
+- **Missing features.** The same 965 transactions are missing all 17 augmented features in the source CSV. The baseline fills missing augmented values using medians learned from the training data.
+- **Time split.** The baseline is trained on known labels from time steps **1–34**. Final model conclusions use the holdout set from time steps **35–49**. The illicit share among known labels fell from **11.58%** in the earlier period to **6.50%** in the later period.
+- **Preprocessing.** The training pipeline applies `log1p` to selected augmented features and standardizes the model inputs. It learns imputation and scaling parameters from the training set.
+- **Review simulation.** Within each holdout time step, transactions with known labels are sorted by risk score. The simulation compares the top-ranked transactions with random review under the same budget and on the same holdout population. Unknown labels are excluded from supervised training and evaluation.
 
 ## Repository Structure
 
-```text
-[repository-name]/
-├── README.md
-├── .gitignore
-├── .env.example
-├── requirements.txt
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│
-├── src/
-│   ├── ingestion/
-│   ├── profiling/
-│   └── database/
-│
-├── sql/
-│   ├── mysql/
-│   └── snowflake/
-│
-├── notebooks/
-├── reports/
-├── docs/
-├── tests/
-├── app/
-└── .github/
-    └── workflows/
-```
-
-Main directories:
-
-- `data/`: [Describe what is stored locally in this directory.]
-- `src/ingestion/`: [Describe its purpose.]
-- `src/profiling/`: [Describe its purpose.]
-- `src/database/`: [Describe its purpose.]
-- `sql/`: [Describe its purpose.]
-- `notebooks/`: [Describe its purpose.]
-- `reports/`: [Describe its purpose.]
-- `docs/`: [Describe its purpose.]
-- `tests/`: [Describe its purpose.]
-- `app/`: [Describe its purpose.]
+| Path | Purpose |
+|---|---|
+| `Scripts/` | Data ingestion, database loading, SQL analysis, and model training scripts. |
+| `docs/` | Ingestion instructions, EER diagram, and EDA documentation. |
+| `app/` | Streamlit dashboard code. |
+| `data/raw/` | Local input CSVs downloaded from Elliptic++. |
+| `.github/workflows/` | GitHub Actions workflow configuration. |
+| `requirements.txt` | Python dependencies. |
 
 ## Setup
 
-### 1. Clone the repository
+### 1. Clone the repository and install dependencies
 
 ```bash
-git clone [REPOSITORY_URL]
-cd [REPOSITORY_NAME]
-```
-
-### 2. Create a Python virtual environment
-
-```bash
+git clone https://github.com/renrania/31011_FinalProject.git
+cd 31011_FinalProject
 python -m venv .venv
-```
-
-Activate the environment on macOS or Linux:
-
-```bash
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-Activate the environment on Windows:
+In Windows PowerShell, use `.\.venv\Scripts\Activate.ps1` to activate the environment.
 
-```bash
-.venv\Scripts\activate
-```
+### 2. Download the raw files
 
-### 3. Install dependencies
+Follow [Obtaining the Data](#obtaining-the-data) and place the three CSVs in `data/raw/`.
 
-```bash
-pip install -r requirements.txt
-```
+### 3. Configure GCS and MySQL
 
-### 4. Configure environment variables
+Follow the [Automated Data Ingestion Guide](docs/ingest.md) to configure GCS authentication and bucket access. Configure the MySQL connection for the database import. If your checkout includes `.env.example`, use it as the template for local configuration. Keep credentials and the completed `.env` outside version control.
 
-Copy the example environment file:
+### 4. Upload the CSVs and load MySQL
 
-```bash
-cp .env.example .env
-```
-
-Add the required configuration values to `.env`:
-
-```env
-GCP_PROJECT_ID=
-GCS_BUCKET_NAME=
-GOOGLE_APPLICATION_CREDENTIALS=
-
-MYSQL_HOST=
-MYSQL_PORT=3306
-MYSQL_DATABASE=
-MYSQL_USER=
-MYSQL_PASSWORD=
-```
-
-Do not upload the completed `.env` file or any credentials to GitHub.
-
-### 5. Download the data
-
-1. Download the dataset from [insert download link].
-2. Place the three required CSV files in `data/raw/`.
-3. Confirm that the filenames match those listed in the Data Sources section.
-
-
-### 6. Run the ingestion pipeline
-
-The automated ingestion pipeline validates and profiles
-the raw Elliptic++ datasets before uploading them to
-Google Cloud Storage.
-
-Run the following command from the project root:
+From the project root, run:
 
 ```bash
 python Scripts/ingest.py
 ```
 
-For detailed prerequisites, data preparation, Google Cloud
-authentication, IAM permissions, execution instructions,
-expected outputs, and troubleshooting, refer to the
-[Automated Data Ingestion Guide](docs/ingest.md).
+Run `Data_Structure.sql` in MySQL to create the schema and tables. Then run the project's `import.py` to load the CSVs from GCS into MySQL. Run the SQL quality checks and EDA queries against the populated tables.
+
+### 5. Run the baseline model
+
+```bash
+python Scripts/train_model.py
+```
+
+The baseline reads the local CSVs. You can open the [live dashboard](https://renrania-31011-finalproject-appdashboard-3ng7qo.streamlit.app/) directly to explore the published results.
 
 ## Roadmap
 
 ### Week 1: Data Preparation and Ingestion
 
-- [ ] Set up the GitHub repository
-- [ ] Create the initial README
-- [ ] Download and profile the source data
-- [ ] Build the automated ingestion pipeline
-- [ ] Upload raw data to cloud storage
-- [ ] Create the relational database and ERD
-- [ ] Test repeated ingestion
+- Set up the repository and initial README.
+- Download and profile the source data.
+- Build the automated ingestion pipeline and upload files to GCS.
+- Create the MySQL schema and EER diagram.
+- Test repeated ingestion.
 
-### Week 2: Data Warehouse and Analysis
+### Week 2: SQL Analysis and Modeling Data
 
-- [ ] Create the analytical warehouse
-- [ ] Design the analytical schema
-- [ ] Write SQL analysis queries
-- [ ] Complete exploratory data analysis
-- [ ] Prepare the modeling dataset
+- Write SQL queries for data quality and EDA.
+- Document key findings and prepare the modeling dataset.
 
-### Week 3: Machine Learning and Dashboard
+### Week 3: Modeling and Dashboard
 
-- [ ] Train the baseline model
-- [ ] Train and compare additional models
-- [ ] Generate transaction risk rankings
-- [ ] Build the interactive dashboard
-- [ ] Add Docker and automated tests
+- Train a logistic regression baseline and generate risk rankings.
+- Build and publish the Streamlit dashboard.
+- Extend automated testing.
 
 ### Week 4: Testing and Final Delivery
 
-- [ ] Test the complete pipeline
-- [ ] Verify reproducibility
-- [ ] Finalize business findings
-- [ ] Complete the presentation
-- [ ] Record the final briefing
-- [ ] Prepare the final submission package
+- Verify reproducibility and test the complete pipeline.
+- Finalize business findings, presentation, recorded briefing, and submission package.
 
 ## Team Members
 
-| Team Member | Responsibilities | Contact |
-|---|---|---|
-| Qianran Ren | [Responsibilities] | [Contact information] |
-| Xitong Xiang | [Responsibilities] | [Contact information] |
-| Yuhe Wu | [Responsibilities] | [Contact information] |
+| Team member | Responsibilities |
+|---|---|
+| Qianran Ren | Designed the EER diagram, wrote SQL for data quality checks and EDA, and trained the baseline model. |
+| Xitong Xiang | Automated ingestion and database import, refined the model, and assessed model performance. |
+| Yuhe Wu | Wrote the EDA report and built the interactive dashboard. |
