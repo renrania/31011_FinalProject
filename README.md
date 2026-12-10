@@ -158,6 +158,6 @@ The baseline reads the local CSVs. You can open the [live dashboard](https://ren
 
 | Team member | Responsibilities |
 |---|---|
-| Qianran Ren | Designed the EER diagram, wrote SQL for data quality checks and EDA, and trained the baseline model. |
 | Xitong Xiang | Automated ingestion and database import, refined the model, and assessed model performance. |
 | Yuhe Wu | Wrote the EDA report and built the interactive dashboard. |
+| Qianran Ren | Designed the EER diagram, wrote SQL for data quality checks and EDA, and trained the baseline model. |
