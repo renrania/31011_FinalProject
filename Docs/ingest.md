@@ -75,7 +75,7 @@ Download the three CSV files from the original data source and place them in the
 │       └── txs_edgelist.csv
 ├── Scripts/
 │   └── ingest.py
-├── docs/
+├── Docs/
 │   └── ingest.md
 ├── requirements.txt
 ├── .gitignore
