@@ -4,7 +4,7 @@
 
 [Open the live Streamlit dashboard](https://renrania-31011-finalproject-appdashboard-3ng7qo.streamlit.app/)
 
-[Open the presentation video]([https://renrania-31011-finalproject-appdashboard-3ng7qo.streamlit.app/](https://drive.google.com/file/d/15DW6MWfFo3Y1eFn8mCpVZgAE33cIYEVy/view?usp=drive_link))
+[Open the presentation video](https://drive.google.com/file/d/15DW6MWfFo3Y1eFn8mCpVZgAE33cIYEVy/view?usp=drive_link)
 
 
 ## Project Overview
