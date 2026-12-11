@@ -85,7 +85,7 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `Scripts/` | Data ingestion, database loading, SQL analysis, and model training scripts. |
-| `docs/` | Ingestion instructions, EER diagram, and EDA documentation. |
+| `Docs/` | Ingestion instructions, EER diagram, EDA documentation, and presentation slides. |
 | `app/` | Streamlit dashboard code. |
 | `data/raw/` | Local input CSVs downloaded from Elliptic++. |
 | `.github/workflows/` | GitHub Actions workflow configuration. |
