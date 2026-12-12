@@ -1,4 +1,4 @@
-
+import os
 import csv
 import hashlib
 import logging
@@ -11,9 +11,9 @@ from google.cloud import storage
 # ==========================================
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "Data" / "raw"
+DATA_DIR = PROJECT_ROOT / "data" / "raw"
 
-BUCKET_NAME = "aml_raw"
+BUCKET_NAME = os.environ["GCS_BUCKET"]
 
 CSV_FILES = [
     "txs_features.csv",
@@ -171,7 +171,9 @@ def upload_csv(bucket, file_path):
 def main():
     logger.info("Starting AML data ingestion")
 
-    client = storage.Client()
+    client = storage.Client(
+    project=os.environ["GCP_PROJECT_ID"]
+)
     bucket = client.get_bucket(BUCKET_NAME)
 
     # Validate all files before uploading any
