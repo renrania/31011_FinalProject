@@ -2,7 +2,7 @@
 
 **Review Budget Simulation and Time Analysis**
 
-[Open the live Streamlit dashboard](https://renrania-31011-finalproject-appdashboard-3ng7qo.streamlit.app/)
+[Open the live Streamlit dashboard](https://31011finalproject-xdtpkm3qvbwnbvpbszasb7.streamlit.app/)
 
 [Open the presentation video](https://drive.google.com/file/d/15DW6MWfFo3Y1eFn8mCpVZgAE33cIYEVy/view?usp=drive_link)
 
