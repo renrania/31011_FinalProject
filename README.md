@@ -111,9 +111,27 @@ Follow [Obtaining the Data](#obtaining-the-data) and place the three CSVs in `da
 
 ### 3. Configure GCS and MySQL
 
-Follow the [Automated Data Ingestion Guide](docs/ingest.md) to configure GCS authentication and bucket access. Configure the MySQL connection for the database import. If your checkout includes `.env.example`, use it as the template for local configuration. Keep credentials and the completed `.env` outside version control.
+Follow the guides below to configure Google Cloud authentication,
+GCS bucket access, Cloud SQL connectivity, and the required
+environment variables:
+
+- [Automated Data Ingestion Guide](Docs/ingest.md)
+- [GCS to Cloud SQL Import Guide](Docs/import.md)
+
+Ensure that the Cloud SQL instance is running and the Cloud SQL
+Auth Proxy is listening on `127.0.0.1:3307` before running the
+database import script.
+
+Keep database passwords, Google Cloud credentials, and local
+configuration files outside version control.
 
 ### 4. Upload the CSVs and load MySQL
+
+The project implements an automated data pipeline that transfers
+the raw Elliptic++ CSV files from local storage to Google Cloud
+Storage and subsequently to Cloud SQL for MySQL.
+
+#### Step 1: Upload raw data to GCS
 
 From the project root, run:
 
@@ -121,7 +139,62 @@ From the project root, run:
 python Scripts/ingest.py
 ```
 
-Run `Data_Structure.sql` in MySQL to create the schema and tables. Then run the project's `import.py` to load the CSVs from GCS into MySQL. Run the SQL quality checks and EDA queries against the populated tables.
+The ingestion script validates and profiles the raw CSV files,
+uploads them to GCS, and skips unchanged files using SHA-256
+checksum verification.
+
+#### Step 2: Initialize the MySQL database
+
+Execute `Scripts/Data_Structure.sql` in MySQL Workbench to create
+the `elliptic_project` database and its three destination tables.
+
+This initialization step is required for a new database.
+
+#### Step 3: Import data from GCS into MySQL
+
+With the Cloud SQL Auth Proxy running and the required environment
+variables configured, execute:
+
+```bash
+python Scripts/import.py
+```
+
+Enter the MySQL password when prompted.
+
+The import script downloads the CSV files directly from GCS,
+validates the database schemas, converts data types, preserves
+missing values as SQL NULL, and inserts records in batches.
+
+All three datasets are imported within a single transaction,
+which is committed after successful row count verification.
+
+The script also prevents duplicate imports by rejecting execution
+when the destination tables already contain data.
+
+#### Step 4: Validate the imported data
+
+The automated import pipeline successfully loaded the following
+datasets into Cloud SQL:
+
+| Destination Table | Columns | Rows |
+|---|---:|---:|
+| `txs_features` | 184 | 203,769 |
+| `txs_classes` | 2 | 203,769 |
+| `txs_edges` | 2 | 234,355 |
+| **Total** | | **641,893** |
+
+Post-import validation checks include row counts, transaction ID
+uniqueness, referential integrity, class distribution, missing
+values, and time step coverage.
+
+Duplicate import protection was also successfully tested.
+
+Run the project's SQL quality checks and EDA queries against
+the populated tables before proceeding to downstream analytics.
+
+For detailed setup instructions, validation queries, and
+troubleshooting, refer to the
+[GCS to Cloud SQL Import Guide](Docs/import.md).
 
 ### 5. Run the baseline model
 
